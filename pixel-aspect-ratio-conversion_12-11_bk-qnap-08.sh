@@ -13,13 +13,6 @@
 #
 # The appropriate mount point for the QNAP can be added into /etc/fstab, e.g.:
 # QNAP Video Operations share NFS export
-# 172.18.7.38:/ifs/data/Video/Video\040Operations /mnt/qnap/video_operations     nfs     defaults 0 0
-# 
-# Example incorrect aspect ratio MOV files are currently in:
-# \\isilon\Video\Video Operations\Test Captures for Suppliers\MX1\1inch\incorrect aspect ratio
-#
-# Entry in /etc/crontab
-# */1 * * * * root /root/par-conversion-code/pixel-aspect-ratio-conversion_12-11.sh > /var/log/pixel-aspect-ratio-conversion/pixel-aspect-ratio-conversion_12-11_error.log 2>&1
 #
 # Brian Fattorini - January 2019
 
@@ -28,14 +21,14 @@
 par='12:11'
 
 # Standard location of 'movmetaedit'
-mmeLocation='${MMELOCATION}'
+mmeLocation='/usr/bin/movmetaedit'
 
 # Where the Isilon PAR folder is mounted on this system (no trailing slash)
-mountPoint='${QNAP_08}'
-#mountPoint='/mnt/isilon/video_operations/PAR-Corrections'
+mountPoint="$QNAP_08"
+echo "mountpoint is $mountPoint"
 
 # Folder containing files to process (no trailing slash)
-processFolder='$PROCESSFOLDER'
+processFolder='TVOps/PAR-Corrections/convert-to_12-11'
 processFolderLocation="${mountPoint}/${processFolder}"
 
 # Folder name for completed conversions (no trailing slash)
@@ -53,22 +46,23 @@ hostName=$(eval $(which hostname) -s)
 scriptName=$(eval $(which basename ) $0)
 # Script name without extension (deletes shortest match of . from back of string)
 scriptNameWithoutExtension=${scriptName%.*}
+echo "$scriptNameWithoutExtension"
 # PID directory e.g. '/run/'
-pidDirectory='$PID_DIR'
-pidFile="${pidDirectory}${scriptNameWithoutExtension}.pid"
+pidDirectory='/usr'
+pidFile='${pidDirectory}${scriptNameWithoutExtension}.pid'
 
 # Log file for user. Always overwritten on new run.
-userLog="conversion-details-log.txt"
-userLogFileLocation="${destinationFolderLocation}/${userLog}"
+userLog='conversion-details-log.txt'
+userLogFileLocation='${destinationFolderLocation}/${userLog}'
 
 # System log file, always overwritten on new run (no trailing slash on directory).
 sysLog="${scriptNameWithoutExtension}.log"
-sysLogLocation="$SYS_LOG_LOCATION"
+echo "syslog: $sysLog"
+sysLogLocation="/var/log/pixel-aspect-ratio-conversion/"
 sysLogFileLocation="${sysLogLocation}/${sysLog}"
-
+echo "$sysLogFileLocation"
 
 message="\r\nPlace MOV video files to be converted to '${par}' pixel aspect ratio into this folder then delete this file to start. Conversion will commence within 5 minutes.\r\n\r\nQ. Do I really delete this file to start the PAR conversion process?\r\nA. Yes.\r\n\r\nQ. How does it work?\r\nA. A script located on '${hostName}' constantly monitors this folder, once you delete this file (${startFile}) the process can begin.\r\n\r\nQ. Why do it this way?\r\nA. Files can take time to arrive in this folder and we do not want to start processing a partially transferred file. The simplest way to ensure files are ready to process is by having the operator decide so.\r\n\r\nQ. If I delete this text file will it come back when I've finished?\r\nA. Yes, this file is automatically regenerated when a conversion process finishes. To protect against accidental deletion it is also automatically generated when this folder is empty & there are no files in it.\r\n\r\n"
-
 
 ################### - Program starts here - ###################
 
@@ -76,7 +70,7 @@ message="\r\nPlace MOV video files to be converted to '${par}' pixel aspect rati
 errorFlag=0
 if ! $(which mountpoint) -q "$mountPoint" ; then
   echo "ERROR: '${mountPoint}' is not a mountpoint, has the QNAP been correctly mounted on '${hostName}'?"
-  errorFlag=1  
+  errorFlag=1
 fi
 if [ ! -d $processFolderLocation ] ; then
   echo "ERROR: The folder '${processFolder}' does not exist on the QNAP in the location expected."
@@ -102,7 +96,7 @@ if [ ! -x $mmeLocation ] ; then
   echo '       - go to https://mediaarea.net/MOVMetaEditr to determine the latest version'
   echo '       - download the Pixel Aspect Ratio editor tool, e.g. wget https://mediaarea.net/download/binary/movmetaedit/17.10.1/movmetaedit_17.10.1-1_amd64.Debian_8.0.deb'
   echo '       - install, e.g. dpkg -i movmetaedit_17.10.1-1_amd64.Debian_8.0.deb'
-  errorFlag=1  
+  errorFlag=1
 fi
 if [ "$errorFlag" -gt 0 ] ; then
   echo
